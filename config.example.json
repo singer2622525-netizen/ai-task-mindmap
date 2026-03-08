@@ -1,0 +1,51 @@
+{
+  "ai": {
+    "provider": "local",
+    "api": {
+      "type": "openai",
+      "apiKey": "",
+      "model": "gpt-4o-mini",
+      "baseURL": "https://api.openai.com/v1"
+    },
+    "local": {
+      "type": "ollama",
+      "baseURL": "http://localhost:11434/api",
+      "model": "llama3.1:8b"
+    }
+  },
+  "features": {
+    "smartTaskSuggestions": true,
+    "taskCompletionAnalysis": true,
+    "projectHealthScore": true
+  },
+  "themes": {
+    "dark": {
+      "background": "linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)",
+      "text": "#eee",
+      "headerBackground": "rgba(0, 0, 0, 0.3)",
+      "headerBorder": "rgba(255,255,255,0.1)",
+      "nodeFill": "#fff",
+      "linkStroke": "rgba(255,255,255,0.3)"
+    },
+    "light": {
+      "background": "linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 50%, #d0d0d0 100%)",
+      "text": "#333",
+      "headerBackground": "rgba(255, 255, 255, 0.8)",
+      "headerBorder": "rgba(0,0,0,0.1)",
+      "nodeFill": "#333",
+      "linkStroke": "rgba(0,0,0,0.3)"
+    },
+    "colorful": {
+      "background": "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)",
+      "text": "#fff",
+      "headerBackground": "rgba(0, 0, 0, 0.2)",
+      "headerBorder": "rgba(255,255,255,0.2)",
+      "nodeFill": "#fff",
+      "linkStroke": "rgba(255,255,255,0.5)"
+    }
+  },
+  "server": {
+    "port": 3000,
+    "host": "localhost"
+  }
+}

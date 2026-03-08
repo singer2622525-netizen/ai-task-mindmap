@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目实时导图</title>
+    <script src="https://cdn.jsdelivr.net/npm/markmap-autoloader@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            min-height: 100vh;
+            transition: all 0.3s ease;
+        }
+        body.dark {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #eee;
+        }
+        body.light {
+            background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 50%, #d0d0d0 100%);
+            color: #333;
+        }
+        body.colorful {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            color: #fff;
+        }
+        .header {
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+        body.dark .header {
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        body.light .header {
+            background: rgba(255, 255, 255, 0.8);
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+        body.colorful .header {
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        .header h1 {
+            font-size: 1.2rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        body.dark .header h1 {
+            color: #eee;
+        }
+        body.light .header h1 {
+            color: #333;
+        }
+        body.colorful .header h1 {
+            color: #fff;
+        }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+        }
+        body.dark .status {
+            color: #eee;
+        }
+        body.light .status {
+            color: #333;
+        }
+        body.colorful .status {
+            color: #fff;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .theme-info {
+            font-size: 0.75rem;
+            opacity: 0.7;
+        }
+        .ai-info {
+            margin-left: 15px;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            background: rgba(74, 222, 128, 0.2);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+        }
+        body.light .ai-info {
+            background: rgba(74, 222, 128, 0.1);
+            border: 1px solid rgba(74, 222, 128, 0.2);
+        }
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+            margin-left: 15px;
+        }
+        .export-btn {
+            padding: 5px 10px;
+            border: none;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        body.dark .export-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: #eee;
+        }
+        body.light .export-btn {
+            background: rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+        body.colorful .export-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+        body.dark .export-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        body.light .export-btn:hover {
+            background: rgba(0, 0, 0, 0.2);
+            transform: translateY(-2px);
+        }
+        body.colorful .export-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        #mindmap {
+            width: 100%;
+            min-height: 500px;
+            flex: 1;
+            overflow: hidden;
+        }
+        .markmap-container {
+            padding: 20px;
+        }
+        svg {
+            background: transparent !important;
+        }
+        body.dark .markmap-node {
+            fill: #fff !important;
+        }
+        body.light .markmap-node {
+            fill: #333 !important;
+        }
+        body.colorful .markmap-node {
+            fill: #fff !important;
+        }
+        body.dark .markmap-link {
+            stroke: rgba(255,255,255,0.3) !important;
+        }
+        body.light .markmap-link {
+            stroke: rgba(0,0,0,0.3) !important;
+        }
+        body.colorful .markmap-link {
+            stroke: rgba(255,255,255,0.5) !important;
+        }
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            min-height: calc(100vh - 60px);
+        }
+        .ai-analysis {
+            margin: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        body.light .ai-analysis {
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        body.colorful .ai-analysis {
+            background: rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .ai-analysis h3 {
+            font-size: 1rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ai-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .metric-card {
+            padding: 15px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        body.light .metric-card {
+            background: rgba(0, 0, 0, 0.05);
+        }
+        .metric-title {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+        .metric-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .health-score {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .health-bar {
+            flex: 1;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        body.light .health-bar {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .health-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .health-excellent {
+            background: #4ade80;
+        }
+        .health-good {
+            background: #facc15;
+        }
+        .health-poor {
+            background: #f87171;
+        }
+        .suggestions {
+            margin-top: 20px;
+        }
+        .suggestions h4 {
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+        .suggestion-list {
+            list-style: none;
+        }
+        .suggestion-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+        }
+        body.light .suggestion-item {
+            background: rgba(0, 0, 0, 0.05);
+        }
+        .suggestion-item:hover {
+            transform: translateX(5px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        body.light .suggestion-item:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        .bottlenecks {
+            margin-top: 15px;
+        }
+        .bottlenecks h4 {
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+        .bottleneck-list {
+            list-style: none;
+        }
+        .bottleneck-item {
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background: rgba(248, 113, 113, 0.2);
+            font-size: 0.85rem;
+            border-left: 3px solid #f87171;
+        }
+        body.light .bottleneck-item {
+            background: rgba(248, 113, 113, 0.1);
+        }
+        .refresh-ai {
+            margin-top: 15px;
+            text-align: right;
+        }
+        .refresh-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 20px;
+            background: #4ade80;
+            color: #000;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .refresh-btn:hover {
+            background: #22c55e;
+            transform: translateY(-2px);
+        }
+        .refresh-btn:disabled {
+            background: #64748b;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: #1e1e2e;
+            border-radius: 15px;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal h2 {
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-size: 0.9rem;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4ade80;
+        }
+        
+        .api-config,
+        .local-config {
+            display: none;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .modal-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .modal-btn.cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        
+        .modal-btn.cancel:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .modal-btn.save {
+            background: #4ade80;
+            color: #000;
+            font-weight: 500;
+        }
+        
+        .modal-btn.save:hover {
+            background: #22c55e;
+        }
+        
+        .config-tip {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="dark">
+    <div class="header">
+        <h1>🗺️ 项目实时导图</h1>
+        <div class="status">
+            <span class="status-dot"></span>
+            <span>自动更新中</span>
+            <span class="theme-info">[L:浅色, C:彩色, D:深色]</span>
+            <span class="ai-info">AI 增强</span>
+            <div class="export-buttons">
+                <button class="export-btn" onclick="exportAsImage()">🖼️ 导出图片</button>
+                <button class="export-btn" onclick="exportAsPDF()">📄 导出 PDF</button>
+                <button class="export-btn" onclick="openConfig()">⚙️ 设置</button>
+            </div>
+        </div>
+    </div>
+    <div class="main-content">
+        <div id="mindmap">
+            <div class="markmap-container">
+<pre>
+- ⏳ 主线任务：项目初始化
+  - ⏳ 创建规则文件
+  - ⏳ 配置监控脚本
+  - ⏳ 测试完整流程
+</pre>
+            </div>
+        </div>
+        
+        <div class="ai-analysis">
+            <h3>🤖 AI 智能分析</h3>
+            <p style="text-align: center; opacity: 0.7; padding: 30px;">点击下方按钮获取 AI 分析</p>
+            <div class="refresh-ai">
+                <button class="refresh-btn" onclick="refreshAIAnalysis()">📊 生成分析</button>
+            </div>
+        </div>
+        
+    </div>
+    
+    <div id="configModal" class="modal-overlay" onclick="closeConfig()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>⚙️ AI 模型配置</h2>
+            <div class="form-group">
+                <label>AI 提供商</label>
+                <select id="aiProvider" onchange="toggleProviderConfig()">
+                    <option value="api">🌐 API 模式</option>
+                    <option value="local">💻 本地模式</option>
+                </select>
+            </div>
+            <div class="api-config" id="apiConfigDiv">
+                <div class="form-group">
+                    <label>API 类型</label>
+                    <select id="apiType">
+                        <option value="openai">OpenAI</option>
+                        <option value="anthropic">Anthropic</option>
+                        <option value="google">Google</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="password" id="apiKey" placeholder="输入你的 API Key">
+                </div>
+                <div class="form-group">
+                    <label>模型名称</label>
+                    <input type="text" id="apiModel" placeholder="如: gpt-4o-mini">
+                </div>
+                <div class="form-group">
+                    <label>API 端点</label>
+                    <input type="text" id="apiBaseURL" placeholder="如: https://api.openai.com/v1">
+                </div>
+            </div>
+            <div class="local-config" id="localConfigDiv">
+                <div class="form-group">
+                    <label>模型名称</label>
+                    <input type="text" id="localModel" placeholder="如: llama3.1:8b">
+                </div>
+                <div class="form-group">
+                    <label>Ollama 地址</label>
+                    <input type="text" id="localBaseURL" placeholder="如: http://localhost:11434/api">
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="closeConfig()">取消</button>
+                <button class="modal-btn save" onclick="saveConfig()">保存配置</button>
+            </div>
+            <div class="config-tip">
+                💡 提示：配置保存后需要重启服务才能生效
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let lastContent = '';
+        let currentTheme = 'dark';
+        
+        function setTheme(theme) {
+            document.body.className = theme;
+            currentTheme = theme;
+            localStorage.setItem('ai-task-mindmap-theme', theme);
+        }
+        
+        // 从本地存储加载主题
+        const savedTheme = localStorage.getItem('ai-task-mindmap-theme');
+        if (savedTheme) {
+            setTheme(savedTheme);
+        }
+        
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'L' || e.key === 'l') {
+                setTheme('light');
+            } else if (e.key === 'C' || e.key === 'c') {
+                setTheme('colorful');
+            } else if (e.key === 'D' || e.key === 'd') {
+                setTheme('dark');
+            }
+        });
+        
+        async function refreshAIAnalysis() {
+            const btn = document.querySelector('.refresh-btn');
+            btn.disabled = true;
+            btn.textContent = '分析中...';
+            
+            try {
+                const response = await fetch('/api/analyze');
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('AI 分析失败，请检查配置');
+                }
+            } catch (e) {
+                alert('AI 分析失败，请检查网络连接');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 刷新分析';
+            }
+        }
+        
+        async function checkForUpdates() {
+            try {
+                const response = await fetch('project_timeline.md');
+                const content = await response.text();
+                if (content !== lastContent && content.trim()) {
+                    lastContent = content;
+                    location.reload();
+                }
+            } catch (e) {
+                console.log('等待文件...');
+            }
+        }
+        
+        setInterval(checkForUpdates, 2000);
+        
+        async function exportAsImage() {
+            try {
+                const mindmapElement = document.getElementById('mindmap');
+                const canvas = await html2canvas(mindmapElement, {
+                    scale: 2,
+                    useCORS: true
+                });
+                
+                const image = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = 'mindmap-' + new Date().toISOString().slice(0, 10) + '.png';
+                link.href = image;
+                link.click();
+            } catch (error) {
+                console.error('导出图片失败:', error);
+                alert('导出图片失败，请重试');
+            }
+        }
+        
+        async function exportAsPDF() {
+            try {
+                const mindmapElement = document.getElementById('mindmap');
+                const canvas = await html2canvas(mindmapElement, {
+                    scale: 2,
+                    useCORS: true
+                });
+                
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'landscape' });
+                
+                const imgWidth = pdf.internal.pageSize.getWidth() - 40;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                
+                pdf.addImage(imgData, 'PNG', 20, 20, imgWidth, imgHeight);
+                pdf.save('mindmap-' + new Date().toISOString().slice(0, 10) + '.pdf');
+            } catch (error) {
+                console.error('导出 PDF 失败:', error);
+                alert('导出 PDF 失败，请重试');
+            }
+        }
+        
+        function toggleProviderConfig() {
+            const provider = document.getElementById('aiProvider').value;
+            document.getElementById('apiConfigDiv').style.display = provider === 'api' ? 'block' : 'none';
+            document.getElementById('localConfigDiv').style.display = provider === 'local' ? 'block' : 'none';
+        }
+        
+        async function openConfig() {
+            document.getElementById('configModal').classList.add('active');
+            try {
+                const resp = await fetch('/api/config');
+                const cfg = await resp.json();
+                document.getElementById('aiProvider').value = cfg.ai.provider;
+                document.getElementById('apiType').value = cfg.ai.api.type;
+                document.getElementById('apiKey').value = cfg.ai.api.apiKey || '';
+                document.getElementById('apiModel').value = cfg.ai.api.model || '';
+                document.getElementById('apiBaseURL').value = cfg.ai.api.baseURL || '';
+                document.getElementById('localModel').value = cfg.ai.local.model || 'llama3.1:8b';
+                document.getElementById('localBaseURL').value = cfg.ai.local.baseURL || 'http://localhost:11434/api';
+                toggleProviderConfig();
+            } catch(e) {
+                console.error('加载配置失败:', e);
+            }
+        }
+        
+        function closeConfig() {
+            document.getElementById('configModal').classList.remove('active');
+        }
+        
+        async function saveConfig() {
+            const cfg = {
+                ai: {
+                    provider: document.getElementById('aiProvider').value,
+                    api: {
+                        type: document.getElementById('apiType').value,
+                        apiKey: document.getElementById('apiKey').value,
+                        model: document.getElementById('apiModel').value,
+                        baseURL: document.getElementById('apiBaseURL').value
+                    },
+                    local: {
+                        type: 'ollama',
+                        baseURL: document.getElementById('localBaseURL').value,
+                        model: document.getElementById('localModel').value
+                    }
+                }
+            };
+            try {
+                const resp = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(cfg)
+                });
+                if (resp.ok) {
+                    alert('配置保存成功！请重启服务以应用新配置。');
+                    closeConfig();
+                } else {
+                    alert('配置保存失败');
+                }
+            } catch(e) {
+                console.error('保存配置失败:', e);
+                alert('配置保存失败');
+            }
+        }
+    </script>
+</body>
+</html>
